@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora Nota PAU Galicia (CIUG) — Ingenierías Ferrol y A Coruña</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- SheetJS para importar .xlsx opcionalmente -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: {
+              DEFAULT: '#1B365D',
+              dark: '#122643',
+              light: '#2A4B7C',
+            },
+            slateGreen: {
+              DEFAULT: '#335C67',
+              light: '#447683',
+            },
+            softBg: '#F4F7FA',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F4F7FA;
+      color: #1E293B;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Sliders táctiles amplios (cómodos en móvil) */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      background: #CBD5E1;
+      border-radius: 9999px;
+      outline: none;
+      touch-action: manipulation;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #1B365D;
+      cursor: pointer;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+      background: #335C67;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #1B365D;
+      cursor: pointer;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    /* Animación toast */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: slideUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 lg:pb-8">
+
+  <!-- CABECERA PRINCIPAL -->
+  <header class="bg-navy text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 text-white shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m-6 4h6m-6 4h4M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z" />
+            </svg>
+          </span>
+          <h1 class="text-base sm:text-xl font-bold tracking-tight leading-snug">
+            Calculadora Nota PAU Galicia (CIUG) — Ingenierías Ferrol y A Coruña
+          </h1>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-200 mt-1">
+          Datos iniciales cargados desde tu Excel. Modifica cualquier nota y guarda tus simulaciones en el dispositivo.
+        </p>
+      </div>
+
+      <!-- Barra de acciones rápidas (táctil en móvil) -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnOpenSaveModal" class="inline-flex items-center justify-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white text-xs sm:text-sm font-bold px-3.5 py-2.5 min-h-[42px] rounded-xl shadow-sm transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-8H7v8M7 3v5h8" />
+          </svg>
+          Guardar escenario
+        </button>
+
+        <button id="btnOpenSavedPanel" class="inline-flex items-center justify-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-medium px-3.5 py-2.5 min-h-[42px] rounded-xl transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          Guardados (<span id="savedCountBadge">0</span>)
+        </button>
+
+        <label class="inline-flex items-center justify-center gap-1.5 bg-slateGreen hover:bg-slateGreen-light text-white text-xs sm:text-sm font-medium px-3.5 py-2.5 min-h-[42px] rounded-xl cursor-pointer transition" title="Cargar notas desde tu archivo .xlsx">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0l-3 3m3-3l3 3" />
+          </svg>
+          <span class="hidden sm:inline">Subir Excel</span>
+          <span class="sm:hidden">Excel</span>
+          <input id="excelFileInput" type="file" accept=".xlsx,.xls" class="hidden" />
+        </label>
+
+        <button id="btnResetDefaults" class="inline-flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-slate-100 text-xs sm:text-sm font-medium px-3 py-2.5 min-h-[42px] rounded-xl transition" title="Restablecer datos del Excel">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.64 18.36A9 9 0 1118.36 5.64L20 7" />
+          </svg>
+          Restablecer datos Excel
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVEGACIÓN POR PESTAÑAS (FIJA AL HACER SCROLL EN MÓVIL) -->
+  <nav class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-2 py-2">
+      <button id="tabBtnPAU" class="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition bg-navy text-white shadow-sm">
+        1. Calculadora PAU
+      </button>
+      <button id="tabBtnBach" class="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition text-slate-600 hover:bg-slate-100">
+        2. Detalle Bachillerato
+      </button>
+    </div>
+  </nav>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+
+    <!-- ================================================================ -->
+    <!-- PESTAÑA 1: CALCULADORA PAU                                       -->
+    <!-- ================================================================ -->
+    <div id="tabPanelPAU" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- COLUMNA IZQUIERDA (7 columnas en escritorio) -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- BLOQUE 1: MEDIA DE BACHILLERATO (60%) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy text-white px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-sm sm:text-base tracking-wide">1. MEDIA DE BACHILLERATO (60%)</h2>
+            <label class="inline-flex items-center gap-2 text-xs bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg cursor-pointer select-none transition">
+              <input id="chkSyncBach" type="checkbox" checked class="w-4 h-4 accent-emerald-400 rounded" />
+              <span class="font-medium">Sincronizar con Detalle</span>
+            </label>
+          </div>
+          <div class="p-4 sm:p-5 space-y-4">
+            <div id="syncInfoBanner" class="text-xs bg-sky-50 border border-sky-200 text-sky-900 rounded-xl px-3.5 py-2.5 flex items-start gap-2">
+              <svg class="w-4 h-4 text-sky-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+              </svg>
+              <span>
+                Vinculado automáticamente con <strong>Detalle Bachillerato</strong>. Edita las asignaturas en la pestaña 2 o desmarca la casilla superior para escribir la media a mano.
+              </span>
+            </div>
+
+            <!-- 1.º Bachillerato -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <div class="sm:w-52">
+                <label for="num_bach1" class="text-sm font-semibold text-slate-800 block">1.º Bachillerato</label>
+                <span class="text-xs text-slate-500">67 / 9 asignaturas = 7,44</span>
+              </div>
+              <div class="flex items-center gap-3 flex-1">
+                <input id="rng_bach1" type="range" min="0" max="10" step="0.01" value="7.44" class="flex-1" />
+                <input id="num_bach1" type="number" min="0" max="10" step="0.01" value="7.44" class="w-24 min-h-[44px] text-right font-bold text-navy bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-600" />
+              </div>
+            </div>
+
+            <!-- 2.º Bachillerato -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <div class="sm:w-52">
+                <label for="num_bach2" class="text-sm font-semibold text-slate-800 block">2.º Bachillerato</label>
+                <span class="text-xs text-slate-500">46 / 8 asignaturas = 5,75</span>
+              </div>
+              <div class="flex items-center gap-3 flex-1">
+                <input id="rng_bach2" type="range" min="0" max="10" step="0.01" value="5.75" class="flex-1" />
+                <input id="num_bach2" type="number" min="0" max="10" step="0.01" value="5.75" class="w-24 min-h-[44px] text-right font-bold text-navy bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-600" />
+              </div>
+            </div>
+
+            <!-- Resumen Bloque 1 -->
+            <div class="mt-2 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl px-4 py-3">
+              <span class="text-sm font-bold text-navy">Media Total Bachillerato: <span id="lblBachMean" class="text-base">6,60</span></span>
+              <span class="text-xs sm:text-sm font-semibold text-slateGreen">Aporta: <span id="lblBachContribution">3,958</span> pts (60%)</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- BLOQUE 2: FASE OBLIGATORIA PAU (40%) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy text-white px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-sm sm:text-base tracking-wide">2. FASE OBLIGATORIA PAU (40%)</h2>
+            <span class="text-xs text-slate-200">Mínimo 4,00 para hacer media</span>
+          </div>
+          <div class="p-4 sm:p-5 space-y-4">
+            <div id="obligatoryInputsContainer" class="space-y-4"></div>
+
+            <!-- Aviso si < 4,00 o acceso < 5,00 -->
+            <div id="alertPhaseWarning" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-start gap-2.5">
+              <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+              <span id="alertPhaseWarningText"></span>
+            </div>
+
+            <!-- Resumen Bloque 2 -->
+            <div class="mt-2 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl px-4 py-3">
+              <span class="text-sm font-bold text-navy">Media Fase Obligatoria: <span id="lblObligMean" class="text-base">6,20</span></span>
+              <span class="text-xs sm:text-sm font-semibold text-slateGreen">Aporta: <span id="lblObligContribution">2,480</span> pts (40%)</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- BLOQUE 3: FASE ESPECÍFICA / VOLUNTARIA (HASTA +4,00) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy text-white px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-sm sm:text-base tracking-wide">3. FASE ESPECÍFICA (HASTA +4,00)</h2>
+            <span class="text-xs text-slate-200">Toma las 2 mejores ≥ 5,00</span>
+          </div>
+          <div class="p-4 sm:p-5 space-y-4">
+            <!-- Matemáticas II (vinculada) -->
+            <div id="card_spec_mates" class="rounded-xl border border-slate-200 p-3.5 transition">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-bold text-slate-800">Matemáticas II</span>
+                  <span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">Vinculada</span>
+                  <span id="badge_spec_mates" class="hidden text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Seleccionada</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <select id="weight_mates" aria-label="Ponderación Matemáticas II" class="text-xs font-semibold border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                    <option value="0.2" selected>× 0,2</option>
+                    <option value="0.1">× 0,1</option>
+                    <option value="0">× 0,0</option>
+                  </select>
+                  <span class="text-xs font-bold text-navy w-14 text-right" id="pts_spec_mates">+1,200</span>
+                </div>
+              </div>
+              <p class="text-xs text-slate-500">Nota actual: <strong id="lblMatesLinked" class="text-navy">6,00</strong> (se edita en el Bloque 2).</p>
+            </div>
+
+            <!-- Física -->
+            <div id="card_spec_fisica" class="rounded-xl border border-slate-200 p-3.5 transition">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-bold text-slate-800">Física</span>
+                  <span id="badge_spec_fisica" class="hidden text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Seleccionada</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <select id="weight_fisica" aria-label="Ponderación Física" class="text-xs font-semibold border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                    <option value="0.2" selected>× 0,2</option>
+                    <option value="0.1">× 0,1</option>
+                    <option value="0">× 0,0</option>
+                  </select>
+                  <span class="text-xs font-bold text-navy w-14 text-right" id="pts_spec_fisica">+1,050</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <input id="rng_fisica" type="range" min="0" max="10" step="0.01" value="5.25" class="flex-1" />
+                <input id="num_fisica" type="number" min="0" max="10" step="0.01" value="5.25" class="w-24 min-h-[44px] text-right font-bold text-navy bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy" />
+              </div>
+            </div>
+
+            <!-- Otra específica -->
+            <div id="card_spec_otra" class="rounded-xl border border-slate-200 p-3.5 transition">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-bold text-slate-800">Otra específica</span>
+                  <span class="text-[11px] text-slate-500">(Dibujo Téc. / Química / Tec. Ing.)</span>
+                  <span id="badge_spec_otra" class="hidden text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">Seleccionada</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <select id="weight_otra" aria-label="Ponderación Otra específica" class="text-xs font-semibold border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                    <option value="0.2" selected>× 0,2</option>
+                    <option value="0.1">× 0,1</option>
+                    <option value="0">× 0,0</option>
+                  </select>
+                  <span class="text-xs font-bold text-navy w-14 text-right" id="pts_spec_otra">+0,000</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <input id="rng_otra" type="range" min="0" max="10" step="0.01" value="0.00" class="flex-1" />
+                <input id="num_otra" type="number" min="0" max="10" step="0.01" value="0.00" class="w-24 min-h-[44px] text-right font-bold text-navy bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- COLUMNA DERECHA: RESUMEN FIJO + COMPARATIVA (5 columnas en escritorio) -->
+      <div class="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
+
+        <!-- RESUMEN DE CALIFICACIÓN FINAL -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy text-white px-5 py-3">
+            <h2 class="font-bold text-sm sm:text-base tracking-wide">RESUMEN DE CALIFICACIÓN FINAL</h2>
+          </div>
+          <div class="p-5 space-y-3">
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-slate-600 font-medium">Nota de Acceso (sobre 10)</span>
+              <span id="lblAccessScore" class="font-bold text-navy text-lg">6,438</span>
+            </div>
+            <div class="text-xs text-slate-500 flex justify-between -mt-2 pb-2 border-b border-slate-100">
+              <span>60% Bach: <strong id="lblSummaryBach">3,958</strong></span>
+              <span>40% PAU: <strong id="lblSummaryPau">2,480</strong></span>
+            </div>
+
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-slate-600 font-medium">Puntos Fase Específica (sobre 4)</span>
+              <span id="lblSpecScore" class="font-bold text-slateGreen text-lg">2,250</span>
+            </div>
+
+            <div class="mt-2 rounded-2xl bg-gradient-to-r from-navy to-slateGreen text-white px-5 py-4 flex items-center justify-between shadow-inner">
+              <div>
+                <p class="text-[11px] uppercase tracking-wider text-slate-200 font-semibold">Nota Total de Admisión</p>
+                <p class="text-xs text-slate-200">Escala sobre 14,000</p>
+              </div>
+              <span id="lblTotalScore" class="text-3xl sm:text-4xl font-extrabold tracking-tight">8,688</span>
+            </div>
+
+            <div class="pt-1">
+              <div class="flex justify-between text-[11px] text-slate-500 mb-1 font-medium">
+                <span>0</span><span>5</span><span>7</span><span>9</span><span>11</span><span>14</span>
+              </div>
+              <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+                <div id="totalProgressBar" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: 62%;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- COMPARATIVA CON NOTAS DE CORTE -->
+        <section id="sectionCutoffs" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy text-white px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-sm sm:text-base tracking-wide">COMPARATIVA — NOTAS DE CORTE</h2>
+            <button id="btnToggleExtraCoruna" class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg font-medium transition">
+              + Otros grados A Coruña
+            </button>
+          </div>
+          <div class="p-4">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+                    <th class="py-2 pr-2 font-semibold">Grado (UDC)</th>
+                    <th class="py-2 px-1.5 text-center font-semibold w-20 sm:w-24">Corte</th>
+                    <th class="py-2 pl-1.5 text-right font-semibold w-28 sm:w-32">Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="cutoffsTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-3 leading-relaxed">
+              * Puedes editar cualquier nota de corte directamente. En <strong>Ing. Informática — A Coruña</strong> se muestra el cierre definitivo 2026 (~8,490–8,504); el 1.º llamamiento fue 9,176.
+            </p>
+          </div>
+        </section>
+
+        <!-- GRÁFICO COMPARATIVO VISUAL -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slateGreen text-white px-5 py-3">
+            <h2 class="font-bold text-sm tracking-wide">GRÁFICO COMPARATIVO (SOBRE 14)</h2>
+          </div>
+          <div class="p-4 space-y-2.5" id="chartContainer"></div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- PESTAÑA 2: DETALLE BACHILLERATO (DATOS EXACTOS DEL EXCEL)        -->
+    <!-- ================================================================ -->
+    <div id="tabPanelBach" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-navy">Desglose de asignaturas de Bachillerato</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Las celdas vacías se ignoran automáticamente en la media (ej. Historia de España sin cursar en 2.º). Cualquier cambio actualiza al instante la Calculadora PAU.
+          </p>
+        </div>
+        <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5">
+          <span class="text-xs font-semibold text-slate-600 uppercase">Media Global Bachillerato:</span>
+          <span id="lblBachDetailGlobal" class="text-2xl font-extrabold text-navy">6,60</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- TABLA 1.º BACHILLERATO -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-navy text-white px-5 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-sm sm:text-base">1.º de Bachillerato</h3>
+            <span class="text-xs bg-white/15 px-2.5 py-1 rounded-full font-semibold">
+              Media: <span id="lblBachDetailMean1">7,44</span>
+            </span>
+          </div>
+          <div class="p-4 space-y-2.5" id="detailSubjectsBach1"></div>
+          <div class="bg-slate-50 border-t border-slate-200 px-5 py-3 flex justify-between items-center text-sm font-bold text-navy">
+            <span>Suma / Asignaturas rellenas</span>
+            <span id="lblBachDetailCount1">67 / 9</span>
+          </div>
+        </section>
+
+        <!-- TABLA 2.º BACHILLERATO -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slateGreen text-white px-5 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-sm sm:text-base">2.º de Bachillerato</h3>
+            <span class="text-xs bg-white/15 px-2.5 py-1 rounded-full font-semibold">
+              Media: <span id="lblBachDetailMean2">5,75</span>
+            </span>
+          </div>
+          <div class="p-4 space-y-2.5" id="detailSubjectsBach2"></div>
+          <div class="bg-slate-50 border-t border-slate-200 px-5 py-3 flex justify-between items-center text-sm font-bold text-navy">
+            <span>Suma / Asignaturas rellenas</span>
+            <span id="lblBachDetailCount2">46 / 8</span>
+          </div>
+        </section>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- BARRA RESUMEN FLOTANTE COMPACTA SOLO EN MÓVIL (< lg) -->
+  <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-navy/95 backdrop-blur-md text-white border-t border-white/15 px-4 py-2.5 shadow-2xl">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <p class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold leading-none">Nota Total Admisión</p>
+        <p class="text-2xl font-extrabold leading-tight"><span id="lblMobileTotal">8,688</span> <span class="text-xs font-medium text-slate-300">/ 14</span></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnMobileGoCutoffs" class="text-xs font-semibold bg-white/15 hover:bg-white/25 px-3 py-2 min-h-[40px] rounded-xl transition">
+          Ver cortes
+        </button>
+        <button id="btnMobileQuickSave" class="text-xs font-bold bg-emerald-500 hover:bg-emerald-600 px-3.5 py-2 min-h-[40px] rounded-xl shadow-sm transition">
+          Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GUARDAR ESCENARIO -->
+  <div id="modalSaveScenario" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="bg-navy text-white px-6 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-base">Guardar escenario actual</h3>
+        <button id="btnCloseSaveModal" class="p-1.5 rounded-lg hover:bg-white/15 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p class="text-sm text-slate-600">
+          Guarda todas las notas de ambas pestañas (PAU y Detalle Bachillerato). Nota actual: <strong id="savePreviewScore" class="text-navy">8,688</strong> sobre 14.
+        </p>
+        <div>
+          <label for="inputScenarioName" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre del escenario</label>
+          <input id="inputScenarioName" type="text" placeholder="Ej: Objetivo Informática, 2.ª evaluación..." class="w-full min-h-[44px] border border-slate-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelSave" class="px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancelar</button>
+          <button id="btnConfirmSave" class="px-5 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition">Guardar en dispositivo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ESCENARIOS GUARDADOS -->
+  <div id="modalSavedPanel" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="bg-navy text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Escenarios guardados</h3>
+          <p class="text-xs text-slate-200">Carga, sobrescribe o elimina simulaciones guardadas en este dispositivo.</p>
+        </div>
+        <button id="btnCloseSavedPanel" class="p-1.5 rounded-lg hover:bg-white/15 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 flex flex-wrap items-center justify-between gap-2 bg-slate-50 border-b border-slate-200">
+        <button id="btnExportJson" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-navy text-white hover:bg-navy-light px-3.5 py-2.5 rounded-xl transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          Exportar (.json)
+        </button>
+        <label class="inline-flex items-center gap-1.5 text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 px-3.5 py-2.5 rounded-xl cursor-pointer transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0l-3 3m3-3l3 3" />
+          </svg>
+          Importar (.json)
+          <input id="jsonImportInput" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div id="savedScenariosList" class="p-5 overflow-y-auto space-y-3 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-navy text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg flex items-center gap-2 toast-anim whitespace-nowrap">
+    <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toastMessage">Guardado correctamente</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATOS INICIALES EXACTOS DEL EXCEL
+    // =========================================================================
+    const STORAGE_KEY = 'pau_ferrol_coruna_scenarios_v2';
+
+    const DEFAULT_BACH1_DETAIL = [
+      { name: 'Lengua Castellana y Literatura I', score: 7 },
+      { name: 'Lingua Galega e Literatura I', score: 7 },
+      { name: 'Lengua Extranjera I (Inglés)', score: 8 },
+      { name: 'Filosofía', score: 7 },
+      { name: 'Educación Física', score: 8 },
+      { name: 'Matemáticas I', score: 7 },
+      { name: 'Física y Química', score: 7 },
+      { name: 'Dibujo Técnico I / Biología', score: 7 },
+      { name: 'Optativa 1.º Bachillerato', score: 9 },
+    ];
+
+    const DEFAULT_BACH2_DETAIL = [
+      { name: 'Lengua Castellana y Literatura II', score: 5 },
+      { name: 'Lingua Galega e Literatura II', score: 5 },
+      { name: 'Lengua Extranjera II (Inglés)', score: 7 },
+      { name: 'Historia de España', score: null },
+      { name: 'Historia de la Filosofía', score: 8 },
+      { name: 'Matemáticas II', score: 5 },
+      { name: 'Física', score: 4 },
+      { name: 'Dibujo Técnico II / Química / Tec. Ing. II', score: 5 },
+      { name: 'Optativa 2.º Bachillerato', score: 7 },
+    ];
+
+    const DEFAULT_STATE = {
+      syncBach: true,
+      bach1: 7.4444,
+      bach2: 5.75,
+      lengua: 5.00,
+      galego: 5.00,
+      ingles: 7.00,
+      historia: 8.00,
+      mates: 6.00,
+      fisica: 5.25,
+      otra: 0.00,
+      wMates: 0.2,
+      wFisica: 0.2,
+      wOtra: 0.2,
+      detail1: DEFAULT_BACH1_DETAIL.map(item => item.score),
+      detail2: DEFAULT_BACH2_DETAIL.map(item => item.score),
+    };
+
+    const OBLIGATORY_FIELDS = [
+      { key: 'lengua', label: 'Lengua Castellana y Literatura II', sub: 'Obligatoria' },
+      { key: 'galego', label: 'Lingua Galega e Literatura II', sub: 'Obligatoria' },
+      { key: 'ingles', label: 'Lengua Extranjera II (Inglés)', sub: 'Obligatoria' },
+      { key: 'historia', label: 'Historia de España / H.ª Filosofía', sub: 'Obligatoria' },
+      { key: 'mates', label: 'Matemáticas II (Troncal Modalidad)', sub: 'También pondera 0,2 en específica si ≥ 5' },
+    ];
+
+    const DEFAULT_CUTOFFS = [
+      { id: 'elec', group: 'core', name: 'Ing. Eléctrica (Dual) — Ferrol', cutoff: 5.000 },
+      { id: 'electro', group: 'core', name: 'Ing. Electrónica Ind. y Automática — Ferrol', cutoff: 5.000 },
+      { id: 'tecind', group: 'core', name: 'Ing. en Tecnologías Industriales — Ferrol', cutoff: 5.330 },
+      { id: 'naval', group: 'core', name: 'Ing. Naval y Oceánica — Ferrol', cutoff: 7.322 },
+      {
+        id: 'info',
+        group: 'core',
+        name: 'Ing. Informática — A Coruña (UDC)',
+        cutoff: 8.504,
+        note: 'Cierre definitivo 2026: ~8,490–8,504 | 1.º llamamiento: 9,176'
+      },
+      { id: 'diseno', group: 'core', name: 'Ing. Diseño Industrial y Des. Prod. — Ferrol', cutoff: 9.022 },
+      { id: 'meca', group: 'core', name: 'Ing. Mecánica — Ferrol', cutoff: 9.254 },
+      { id: 'abierto', group: 'core', name: 'Grado Abierto Ing. Industrial — Ferrol', cutoff: 10.554 },
+      // Otros grados opcionales de A Coruña
+      { id: 'datos', group: 'extra', name: 'Ciencia e Ing. de Datos — A Coruña', cutoff: 9.638 },
+      { id: 'arq', group: 'extra', name: 'Estudios de Arquitectura — A Coruña', cutoff: 9.950 },
+      { id: 'ia', group: 'extra', name: 'Inteligencia Artificial — A Coruña', cutoff: 10.526 },
+    ];
+
+    let state = cloneState(DEFAULT_STATE);
+    let cutoffs = DEFAULT_CUTOFFS.map(c => ({ ...c }));
+    let showExtraCoruna = false;
+    let lastCalculatedTotal = 0;
+
+    function cloneState(src) {
+      return {
+        ...src,
+        detail1: [...src.detail1],
+        detail2: [...src.detail2],
+      };
+    }
+
+    function fmtES(num, decimals = 3) {
+      return Number(num).toFixed(decimals).replace('.', ',');
+    }
+
+    function clampScore(val) {
+      const n = parseFloat(val);
+      if (isNaN(n)) return 0;
+      return Math.min(10, Math.max(0, n));
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // PESTAÑAS (TAB NAVIGATION)
+    // =========================================================================
+    function switchTab(tab) {
+      const isPAU = tab === 'pau';
+      document.getElementById('tabPanelPAU').classList.toggle('hidden', !isPAU);
+      document.getElementById('tabPanelBach').classList.toggle('hidden', isPAU);
+
+      const bPau = document.getElementById('tabBtnPAU');
+      const bBach = document.getElementById('tabBtnBach');
+      if (isPAU) {
+        bPau.className = 'flex-1 sm:flex-none px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition bg-navy text-white shadow-sm';
+        bBach.className = 'flex-1 sm:flex-none px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition text-slate-600 hover:bg-slate-100';
+      } else {
+        bBach.className = 'flex-1 sm:flex-none px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition bg-navy text-white shadow-sm';
+        bPau.className = 'flex-1 sm:flex-none px-4 sm:px-6 py-2.5 min-h-[44px] rounded-xl text-sm font-bold transition text-slate-600 hover:bg-slate-100';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // CONSTRUCCIÓN DE INPUTS (PAU Y DETALLE BACHILLERATO)
+    // =========================================================================
+    function buildObligatoryInputs() {
+      const container = document.getElementById('obligatoryInputsContainer');
+      container.innerHTML = '';
+      OBLIGATORY_FIELDS.forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4';
+        div.innerHTML = `
+          <div class="sm:w-52">
+            <label for="num_${f.key}" class="text-sm font-semibold text-slate-800 block">${f.label}</label>
+            <span class="text-xs text-slate-500">${f.sub}</span>
+          </div>
+          <div class="flex items-center gap-3 flex-1">
+            <input id="rng_${f.key}" type="range" min="0" max="10" step="0.01" value="${state[f.key].toFixed(2)}" class="flex-1" />
+            <input id="num_${f.key}" type="number" min="0" max="10" step="0.01" value="${state[f.key].toFixed(2)}" class="w-24 min-h-[44px] text-right font-bold text-navy bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy" />
+          </div>
+        `;
+        container.appendChild(div);
+        bindPair(f.key);
+      });
+    }
+
+    function bindPair(key) {
+      const rng = document.getElementById(`rng_${key}`);
+      const num = document.getElementById(`num_${key}`);
+      if (!rng || !num) return;
+
+      rng.addEventListener('input', () => {
+        const val = clampScore(rng.value);
+        state[key] = val;
+        num.value = val.toFixed(2);
+        recalculate();
+      });
+
+      num.addEventListener('input', () => {
+        if (num.value === '') return;
+        const val = clampScore(num.value);
+        state[key] = val;
+        rng.value = val;
+        recalculate();
+      });
+
+      num.addEventListener('blur', () => {
+        num.value = clampScore(state[key]).toFixed(2);
+      });
+    }
+
+    function buildDetailBachTables() {
+      const c1 = document.getElementById('detailSubjectsBach1');
+      const c2 = document.getElementById('detailSubjectsBach2');
+      c1.innerHTML = '';
+      c2.innerHTML = '';
+
+      DEFAULT_BACH1_DETAIL.forEach((subj, idx) => {
+        const val = state.detail1[idx];
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 py-1';
+        row.innerHTML = `
+          <label for="d1_${idx}" class="text-sm text-slate-800 font-medium">${subj.name}</label>
+          <input id="d1_${idx}" type="number" min="0" max="10" step="0.01" placeholder="—"
+            value="${val !== null && val !== undefined ? val : ''}"
+            class="w-24 min-h-[42px] text-right font-bold text-navy bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy" />
+        `;
+        c1.appendChild(row);
+        row.querySelector('input').addEventListener('input', e => {
+          state.detail1[idx] = e.target.value === '' ? null : clampScore(e.target.value);
+          updateBachFromDetail();
+        });
+      });
+
+      DEFAULT_BACH2_DETAIL.forEach((subj, idx) => {
+        const val = state.detail2[idx];
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-3 py-1';
+        row.innerHTML = `
+          <label for="d2_${idx}" class="text-sm text-slate-800 font-medium">${subj.name}</label>
+          <input id="d2_${idx}" type="number" min="0" max="10" step="0.01" placeholder="—"
+            value="${val !== null && val !== undefined ? val : ''}"
+            class="w-24 min-h-[42px] text-right font-bold text-navy bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-navy" />
+        `;
+        c2.appendChild(row);
+        row.querySelector('input').addEventListener('input', e => {
+          state.detail2[idx] = e.target.value === '' ? null : clampScore(e.target.value);
+          updateBachFromDetail();
+        });
+      });
+    }
+
+    function calcStats(arr) {
+      const valid = arr.filter(v => typeof v === 'number' && !isNaN(v));
+      const sum = valid.reduce((a, b) => a + b, 0);
+      const count = valid.length;
+      return { sum, count, mean: count > 0 ? sum / count : 0 };
+    }
+
+    function updateBachFromDetail() {
+      const s1 = calcStats(state.detail1);
+      const s2 = calcStats(state.detail2);
+
+      document.getElementById('lblBachDetailMean1').textContent = fmtES(s1.mean, 2);
+      document.getElementById('lblBachDetailCount1').textContent = `${fmtES(s1.sum, 0).replace(',0', '')} / ${s1.count}`;
+      document.getElementById('lblBachDetailMean2').textContent = fmtES(s2.mean, 2);
+      document.getElementById('lblBachDetailCount2').textContent = `${fmtES(s2.sum, 0).replace(',0', '')} / ${s2.count}`;
+      document.getElementById('lblBachDetailGlobal').textContent = fmtES((s1.mean + s2.mean) / 2, 2);
+
+      if (state.syncBach) {
+        state.bach1 = s1.mean;
+        state.bach2 = s2.mean;
+        syncBachInputsOnly();
+      }
+      recalculate();
+    }
+
+    function syncBachInputsOnly() {
+      const dis = state.syncBach;
+      ['bach1', 'bach2'].forEach(k => {
+        const rng = document.getElementById(`rng_${k}`);
+        const num = document.getElementById(`num_${k}`);
+        rng.value = state[k];
+        num.value = Number(state[k]).toFixed(2);
+        rng.disabled = dis;
+        num.disabled = dis;
+      });
+      document.getElementById('syncInfoBanner').classList.toggle('hidden', !dis);
+    }
+
+    function syncAllInputsFromState() {
+      document.getElementById('chkSyncBach').checked = state.syncBach;
+      syncBachInputsOnly();
+      ['lengua', 'galego', 'ingles', 'historia', 'mates', 'fisica', 'otra'].forEach(k => {
+        const rng = document.getElementById(`rng_${k}`);
+        const num = document.getElementById(`num_${k}`);
+        if (rng) rng.value = state[k];
+        if (num) num.value = Number(state[k]).toFixed(2);
+      });
+      document.getElementById('weight_mates').value = String(state.wMates);
+      document.getElementById('weight_fisica').value = String(state.wFisica);
+      document.getElementById('weight_otra').value = String(state.wOtra);
+      buildDetailBachTables();
+      updateBachFromDetail();
+    }
+
+    // =========================================================================
+    // CÁLCULO PRINCIPAL EN TIEMPO REAL
+    // =========================================================================
+    function recalculate() {
+      const bachMean = (state.bach1 + state.bach2) / 2;
+      const bachPts = bachMean * 0.6;
+
+      const obligMean = (state.lengua + state.galego + state.ingles + state.historia + state.mates) / 5;
+      const obligPts = obligMean * 0.4;
+
+      const accessScore = bachPts + obligPts;
+      const isObligValid = obligMean >= 4.0;
+      const isAccessValid = isObligValid && accessScore >= 5.0;
+
+      const specs = [
+        { id: 'mates', contrib: state.mates >= 5 ? state.mates * state.wMates : 0 },
+        { id: 'fisica', contrib: state.fisica >= 5 ? state.fisica * state.wFisica : 0 },
+        { id: 'otra', contrib: state.otra >= 5 ? state.otra * state.wOtra : 0 },
+      ];
+
+      const sortedSpecs = [...specs].sort((a, b) => b.contrib - a.contrib);
+      const selectedIds = new Set(sortedSpecs.filter(s => s.contrib > 0).slice(0, 2).map(s => s.id));
+      const specPts = sortedSpecs.filter(s => selectedIds.has(s.id)).reduce((acc, s) => acc + s.contrib, 0);
+
+      const totalScore = isAccessValid ? Math.min(14, accessScore + specPts) : 0;
+      lastCalculatedTotal = totalScore;
+
+      // Actualizar etiquetas
+      document.getElementById('lblBachMean').textContent = fmtES(bachMean, 2);
+      document.getElementById('lblBachContribution').textContent = fmtES(bachPts, 3);
+      document.getElementById('lblObligMean').textContent = fmtES(obligMean, 2);
+      document.getElementById('lblObligContribution').textContent = fmtES(obligPts, 3);
+      document.getElementById('lblMatesLinked').textContent = fmtES(state.mates, 2);
+
+      // Avisos
+      const alertBox = document.getElementById('alertPhaseWarning');
+      const alertText = document.getElementById('alertPhaseWarningText');
+      if (!isObligValid) {
+        alertBox.classList.remove('hidden');
+        alertText.textContent = `La media de la Fase Obligatoria (${fmtES(obligMean, 2)}) es inferior a 4,00. No hace media con Bachillerato.`;
+      } else if (!isAccessValid) {
+        alertBox.classList.remove('hidden');
+        alertText.textContent = `La nota de acceso (${fmtES(accessScore, 3)}) es inferior a 5,00. No permite acceder a la universidad.`;
+      } else {
+        alertBox.classList.add('hidden');
+      }
+
+      // Tarjetas Fase Específica
+      specs.forEach(s => {
+        const isSelected = selectedIds.has(s.id);
+        const card = document.getElementById(`card_spec_${s.id}`);
+        const badge = document.getElementById(`badge_spec_${s.id}`);
+        document.getElementById(`pts_spec_${s.id}`).textContent = `+${fmtES(s.contrib, 3)}`;
+        if (isSelected) {
+          card.classList.add('border-emerald-300', 'bg-emerald-50/60');
+          card.classList.remove('border-slate-200');
+          badge.classList.remove('hidden');
+        } else {
+          card.classList.remove('border-emerald-300', 'bg-emerald-50/60');
+          card.classList.add('border-slate-200');
+          badge.classList.add('hidden');
+        }
+      });
+
+      // Resumen principal y barra móvil
+      document.getElementById('lblAccessScore').textContent = fmtES(accessScore, 3);
+      document.getElementById('lblSummaryBach').textContent = fmtES(bachPts, 3);
+      document.getElementById('lblSummaryPau').textContent = fmtES(obligPts, 3);
+      document.getElementById('lblSpecScore').textContent = fmtES(specPts, 3);
+      const formattedTotal = isAccessValid ? fmtES(totalScore, 3) : '0,000';
+      document.getElementById('lblTotalScore').textContent = formattedTotal;
+      document.getElementById('lblMobileTotal').textContent = formattedTotal;
+
+      const pct = Math.min(100, (totalScore / 14) * 100);
+      const bar = document.getElementById('totalProgressBar');
+      bar.style.width = `${pct.toFixed(1)}%`;
+      bar.className = 'h-full rounded-full transition-all duration-300 ' + (
+        !isAccessValid ? 'bg-rose-500' : totalScore >= 9.2 ? 'bg-emerald-500' : totalScore >= 7.0 ? 'bg-amber-400' : 'bg-sky-500'
+      );
+
+      renderCutoffs(totalScore, isAccessValid);
+    }
+
+    // =========================================================================
+    // COMPARATIVA Y GRÁFICO HORIZONTAL
+    // =========================================================================
+    function renderCutoffs(totalScore, isAccessValid) {
+      const tbody = document.getElementById('cutoffsTableBody');
+      const chart = document.getElementById('chartContainer');
+      tbody.innerHTML = '';
+      chart.innerHTML = '';
+
+      const visible = cutoffs.filter(c => showExtraCoruna || c.group === 'core');
+
+      visible.forEach(c => {
+        const diff = totalScore - c.cutoff;
+        const enters = isAccessValid && diff >= 0;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition';
+        tr.innerHTML = `
+          <td class="py-2 pr-2 font-medium text-slate-800 text-xs sm:text-sm leading-snug">
+            ${c.name}
+            ${c.note ? `<span class="block text-[10px] text-slate-500 font-normal mt-0.5">${c.note}</span>` : ''}
+          </td>
+          <td class="py-2 px-1.5 text-center">
+            <input type="number" step="0.001" min="5" max="14" value="${c.cutoff.toFixed(3)}"
+              data-cutoff-id="${c.id}"
+              aria-label="Corte ${c.name}"
+              class="cutoff-edit w-[74px] text-center text-xs font-semibold border border-slate-200 rounded-lg px-1 py-1.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-navy" />
+          </td>
+          <td class="py-2 pl-1.5 text-right whitespace-nowrap">
+            ${
+              !isAccessValid
+                ? `<span class="inline-block text-[11px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600">Sin acceso</span>`
+                : enters
+                  ? `<span class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">ENTRA (+${fmtES(diff, 2)})</span>`
+                  : `<span class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">Faltan ${fmtES(Math.abs(diff), 2)}</span>`
+            }
+          </td>
+        `;
+        tbody.appendChild(tr);
+
+        const cutoffPct = Math.min(100, (c.cutoff / 14) * 100);
+        const scorePct = Math.min(100, (totalScore / 14) * 100);
+        const row = document.createElement('div');
+        row.className = 'space-y-1';
+        row.innerHTML = `
+          <div class="flex justify-between text-[11px]">
+            <span class="font-medium text-slate-700 truncate pr-2">${c.name}</span>
+            <span class="font-semibold text-slate-500 shrink-0">${fmtES(c.cutoff, 3)}</span>
+          </div>
+          <div class="relative w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+            <div class="absolute top-0 left-0 h-full bg-slate-300/80 rounded-full" style="width:${cutoffPct.toFixed(1)}%"></div>
+            <div class="absolute top-0 left-0 h-full ${enters ? 'bg-emerald-500' : 'bg-rose-400'} rounded-full transition-all duration-300" style="width:${scorePct.toFixed(1)}%; opacity:0.85"></div>
+            <div class="absolute top-0 h-full w-0.5 bg-navy" style="left:${cutoffPct.toFixed(1)}%"></div>
+          </div>
+        `;
+        chart.appendChild(row);
+      });
+
+      document.querySelectorAll('.cutoff-edit').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const found = cutoffs.find(item => item.id === inp.getAttribute('data-cutoff-id'));
+          const val = parseFloat(inp.value);
+          if (found && !isNaN(val)) {
+            found.cutoff = Math.min(14, Math.max(5, val));
+            recalculate();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // GUARDAR / CARGAR / SOBRESCRIBIR / EXPORTAR ESCENARIOS
+    // =========================================================================
+    function getSavedScenarios() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+      catch { return []; }
+    }
+
+    function saveScenariosArray(arr) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+      document.getElementById('savedCountBadge').textContent = arr.length;
+    }
+
+    function renderSavedScenariosList() {
+      const list = document.getElementById('savedScenariosList');
+      const scenarios = getSavedScenarios();
+      document.getElementById('savedCountBadge').textContent = scenarios.length;
+
+      if (scenarios.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">Todavía no has guardado ningún escenario en este dispositivo.</div>`;
+        return;
+      }
+
+      list.innerHTML = '';
+      scenarios.forEach((sc, idx) => {
+        const div = document.createElement('div');
+        div.className = 'flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-white';
+        div.innerHTML = `
+          <div>
+            <p class="font-bold text-sm text-navy">${sc.name}</p>
+            <p class="text-xs text-slate-500">${sc.date} · Nota: <strong class="text-slateGreen">${fmtES(sc.total, 3)} / 14</strong></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-load-idx="${idx}" class="btn-load-sc px-3 py-1.5 text-xs font-bold bg-navy text-white hover:bg-navy-light rounded-lg transition">Cargar</button>
+            <button data-overwrite-idx="${idx}" class="btn-overwrite-sc px-3 py-1.5 text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-lg transition">Sobrescribir</button>
+            <button data-del-idx="${idx}" class="btn-del-sc px-3 py-1.5 text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg transition">Eliminar</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+
+      document.querySelectorAll('.btn-load-sc').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sc = getSavedScenarios()[Number(btn.getAttribute('data-load-idx'))];
+          if (sc?.state) {
+            state = cloneState({ ...DEFAULT_STATE, ...sc.state });
+            syncAllInputsFromState();
+            document.getElementById('modalSavedPanel').classList.add('hidden');
+            showToast(`Escenario "${sc.name}" cargado`);
+          }
+        });
+      });
+
+      document.querySelectorAll('.btn-overwrite-sc').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-overwrite-idx'));
+          const arr = getSavedScenarios();
+          if (arr[i]) {
+            arr[i].state = cloneState(state);
+            arr[i].total = lastCalculatedTotal;
+            arr[i].date = new Date().toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            saveScenariosArray(arr);
+            renderSavedScenariosList();
+            showToast(`Escenario "${arr[i].name}" actualizado`);
+          }
+        });
+      });
+
+      document.querySelectorAll('.btn-del-sc').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-del-idx'));
+          const arr = getSavedScenarios();
+          const removed = arr.splice(i, 1);
+          saveScenariosArray(arr);
+          renderSavedScenariosList();
+          showToast(`Escenario "${removed[0]?.name || ''}" eliminado`);
+        });
+      });
+    }
+
+    // =========================================================================
+    // IMPORTACIÓN OPCIONAL DESDE EXCEL (.xlsx)
+    // =========================================================================
+    function handleExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const sheet = wb.Sheets['Calculadora PAU'] || wb.Sheets[wb.SheetNames[0]];
+          const readNum = (ref, fallback) => {
+            const c = sheet[ref];
+            const v = c ? parseFloat(c.v) : NaN;
+            return !isNaN(v) ? clampScore(v) : fallback;
+          };
+          state.lengua = readNum('C13', state.lengua);
+          state.galego = readNum('C14', state.galego);
+          state.ingles = readNum('C15', state.ingles);
+          state.historia = readNum('C16', state.historia);
+          state.mates = readNum('C17', state.mates);
+          state.fisica = readNum('C23', state.fisica);
+          state.otra = readNum('C24', state.otra);
+          syncAllInputsFromState();
+          showToast('Datos importados desde Excel');
+        } catch {
+          showToast('No se pudo leer el archivo Excel');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      buildObligatoryInputs();
+      bindPair('bach1');
+      bindPair('bach2');
+      bindPair('fisica');
+      bindPair('otra');
+
+      document.getElementById('tabBtnPAU').addEventListener('click', () => switchTab('pau'));
+      document.getElementById('tabBtnBach').addEventListener('click', () => switchTab('bach'));
+
+      document.getElementById('chkSyncBach').addEventListener('change', e => {
+        state.syncBach = e.target.checked;
+        syncBachInputsOnly();
+        if (state.syncBach) updateBachFromDetail();
+        else recalculate();
+      });
+
+      document.getElementById('weight_mates').addEventListener('change', e => { state.wMates = parseFloat(e.target.value); recalculate(); });
+      document.getElementById('weight_fisica').addEventListener('change', e => { state.wFisica = parseFloat(e.target.value); recalculate(); });
+      document.getElementById('weight_otra').addEventListener('change', e => { state.wOtra = parseFloat(e.target.value); recalculate(); });
+
+      const btnExtra = document.getElementById('btnToggleExtraCoruna');
+      btnExtra.addEventListener('click', () => {
+        showExtraCoruna = !showExtraCoruna;
+        btnExtra.textContent = showExtraCoruna ? '− Ocultar otros A Coruña' : '+ Otros grados A Coruña';
+        recalculate();
+      });
+
+      document.getElementById('btnResetDefaults').addEventListener('click', () => {
+        state = cloneState(DEFAULT_STATE);
+        cutoffs = DEFAULT_CUTOFFS.map(c => ({ ...c }));
+        syncAllInputsFromState();
+        showToast('Datos del Excel restablecidos');
+      });
+
+      // Guardar escenario
+      const modalSave = document.getElementById('modalSaveScenario');
+      const inputName = document.getElementById('inputScenarioName');
+      const openSave = () => {
+        document.getElementById('savePreviewScore').textContent = fmtES(lastCalculatedTotal, 3);
+        inputName.value = '';
+        modalSave.classList.remove('hidden');
+        inputName.focus();
+      };
+      document.getElementById('btnOpenSaveModal').addEventListener('click', openSave);
+      document.getElementById('btnMobileQuickSave').addEventListener('click', openSave);
+      document.getElementById('btnCloseSaveModal').addEventListener('click', () => modalSave.classList.add('hidden'));
+      document.getElementById('btnCancelSave').addEventListener('click', () => modalSave.classList.add('hidden'));
+      document.getElementById('btnConfirmSave').addEventListener('click', () => {
+        const name = inputName.value.trim() || `Escenario ${new Date().toLocaleDateString('es-ES')}`;
+        const arr = getSavedScenarios();
+        arr.unshift({
+          name,
+          date: new Date().toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+          total: lastCalculatedTotal,
+          state: cloneState(state)
+        });
+        saveScenariosArray(arr);
+        modalSave.classList.add('hidden');
+        showToast(`Escenario "${name}" guardado`);
+      });
+
+      // Barra móvil: ir a cortes
+      document.getElementById('btnMobileGoCutoffs').addEventListener('click', () => {
+        switchTab('pau');
+        setTimeout(() => document.getElementById('sectionCutoffs').scrollIntoView({ behavior: 'smooth' }), 80);
+      });
+
+      // Panel guardados
+      const modalPanel = document.getElementById('modalSavedPanel');
+      document.getElementById('btnOpenSavedPanel').addEventListener('click', () => {
+        renderSavedScenariosList();
+        modalPanel.classList.remove('hidden');
+      });
+      document.getElementById('btnCloseSavedPanel').addEventListener('click', () => modalPanel.classList.add('hidden'));
+
+      // Exportar / importar JSON
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(getSavedScenarios(), null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'escenarios_pau_ferrol_coruna.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Archivo .json descargado');
+      });
+
+      document.getElementById('jsonImportInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed)) {
+              saveScenariosArray([...parsed, ...getSavedScenarios()]);
+              renderSavedScenariosList();
+              showToast(`${parsed.length} escenario(s) importados`);
+            }
+          } catch {
+            showToast('Archivo .json no válido');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('excelFileInput').addEventListener('change', handleExcelUpload);
+
+      // Arranque
+      document.getElementById('savedCountBadge').textContent = getSavedScenarios().length;
+      syncAllInputsFromState();
+    });
+  </script>
+</body>
+</html>
